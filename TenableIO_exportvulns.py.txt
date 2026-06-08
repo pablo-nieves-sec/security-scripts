@@ -1,0 +1,112 @@
+'''
+External LNG Vulnerability Scan - Unauthenticated   template-aee3a3e2-9a2b-46e2-bcdc-7fd3a695b860b8bfba75e15ea111
+External SEu Vulnerability Scan - Unauthenticated   template-63a41449-ebad-be40-058e-c9548321451a77c1e9b0b01cc5d4
+IEnova Workstation Agent Scan                       template-b311881f-c7d3-0312-e73f-9dfaed1544c40e86536a8292838f
+LNG - Workstation Agent Scan                        template-55ed598e-37d3-b20d-c913-a5cade783264068a1fea2391aa74
+SEu Workstation Agent Scan                          template-dd6409b8-5cb7-4d1f-d477-f64b29eb58ac4c7665ac9cce804e
+'''
+
+
+from tenable.io import TenableIO
+import pprint
+import datetime
+import csv
+import calendar
+import zipfile
+import os
+
+tio = TenableIO("","")
+
+def format_fields(record):
+    #print(record)
+    try:
+        plugin = name = family = severity = ip = exploit = mac = hostname = netbios = text = first_seen = last_seen = desc = solution = vpr = cpe = pub_date = os = ''
+
+       
+        plugin = record['plugin']['id']
+        name = record['plugin']['name']  # .encode('utf-8')
+        family = record['plugin']['family']
+        severity = record['severity'].upper()
+        ip = record['asset']['ipv4']
+        hostname = record['asset']['hostname'].upper()
+        first_seen = record['first_found']
+        last_seen = record['last_found']
+        desc = record['plugin']['description']  # .encode('utf-8')
+        solution = record['plugin']['solution']  # .encode('utf-8')
+        if 'operating_system' in record['asset']:
+            os = record['asset']['operating_system'][0]
+
+        if 'netbios_name' in record['asset']:
+            netbios = record['asset']['netbios_name'].upper()
+
+        if 'patch_publication_date' in record['plugin']:
+            pub_date = record['plugin']['patch_publication_date']
+        
+        if 'exploit_available' in record['plugin']:
+            exploit = record['plugin']['exploit_available']
+        else:
+            exploit = u'FALSE'
+
+        if 'mac_address' in record['asset']:
+            mac = record['asset']['mac_address']
+
+        if 'output' in record:
+            text = record['output'].strip("\n").strip()  # .encode('utf-8').strip()
+
+        if 'vpr' in record['plugin'] and 'score' in record['plugin']['vpr']:
+            vpr = record['plugin']['vpr']['score']
+        else:
+            vpr = 0
+
+        if 'cpe' in record['plugin']:
+            cpe = u','.join(record['plugin']['cpe'])
+
+        return [plugin, name, family, severity, ip, exploit, mac, hostname, netbios, text, first_seen, last_seen, desc, solution, vpr, cpe, pub_date, os]
+
+    except Exception as e:
+        print (e.msg, e.args)
+        return []
+
+def export(writer):
+    t = datetime.datetime.now()
+    thirty_days_before = t - datetime.timedelta(days=30)
+    thirty_days_before_epoch = calendar.timegm(thirty_days_before.utctimetuple())
+
+    vulns = tio.exports.vulns(tags=[('Company', ('SEu')),('Company', ('SEU_External'))], severity=['low'], include_unlicensed="true", last_found=thirty_days_before_epoch, state=['open'], num_assets=5000)
+
+    '''vulns = tio.exports.vulns(severity=['critical','high','medium','low'], include_unlicensed="true",
+                              last_found=thirty_days_before_epoch, state=['open', 'reopened'], num_assets=500)'''
+    for vuln in vulns:
+        #if vuln['scan']['schedule_uuid'] == 'template-fadd2f89-13ea-ec88-f8d0-cc32c16f0d748503d63e1de8e4d0':   #  old schedule
+        #if vuln['scan']['schedule_uuid'] == 'template-63a41449-ebad-be40-058e-c9548321451a77c1e9b0b01cc5d4': # update as needed
+        #print(vuln)
+        line = format_fields(vuln)
+        if line:
+            try:
+                writer.writerow(line)
+            except Exception as e:
+                print("Error: %s, %s" % (e.msg, e.args))
+
+def make_zip(outfile):
+    try:
+        zf = zipfile.ZipFile(outfile + '.zip', "w", zipfile.ZIP_DEFLATED)
+        zf.write(outfile)
+        if zf.testzip() is None:
+            os.remove(outfile)
+        zf.close()
+    except Exception as e:
+        print
+        str(e)
+
+if __name__ == "__main__":
+    datetime_str = datetime.datetime.now().strftime("%Y-%m-%d_%H%M")
+    outfile = 'TenableIO_Vulnerability_Export_' + datetime_str + '.csv'
+    with open(outfile, 'w', newline='', encoding='utf-8') as csvfile:
+        writer = csv.writer(csvfile, delimiter=',', quotechar='"', quoting=csv.QUOTE_ALL)
+        writer.writerow(
+            ["Plugin ID", "Plugin Name", "Family", "Severity", "IPAddress", "Exploit Available", "MAC Address",
+             "Hostname", "NetBios", "Plugin Text", "First Seen", "Last Seen", "Description", "Solution", "VPR", "CPE",
+             "Published Date", "Operating System","Port","State"])
+        export(writer)
+
+    make_zip(outfile)

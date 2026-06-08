@@ -1,0 +1,5 @@
+$WingetAppID = "Google.Chrome"
+
+Set-Location -Path ("$env:ProgramW6432\WindowsApps\Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe")
+
+.\winget.exe upgrade -e --id $WingetAppID --silent --accept-package-agreements --accept-source-agreements

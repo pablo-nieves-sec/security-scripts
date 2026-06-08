@@ -1,0 +1,29 @@
+# List of device names to query
+#$deviceNames = @("DeviceA", "DeviceB", "DeviceC")
+$Devicelist = import-csv "/Users/pabloagrio/Desktop/spikespiegel/powershell/update_intune_group.csv"
+
+# Microsoft Graph API base URL
+$baseUrl = "https://graph.microsoft.com/v1.0/deviceManagement/managedDevices"
+
+# Your access token - replace with valid OAuth token obtainment
+$token = "14d82eec-204b-4c2f-b7e8-296a70dab67e"
+
+foreach ($deviceName in $Devicelist) {
+    # Build filter for deviceName
+    #$url = "$baseUrl`?\$filter=deviceName eq '$deviceName'"
+    $url = "$baseUrl`?\$filter=contains(deviceName,'$deviceName')"
+
+
+    # Make API request
+    $response = Invoke-RestMethod -Uri $url -Headers @{
+        Authorization = "Bearer $token"
+    } -Method Get
+    #$response = Invoke-RestMethod -Uri $url -Method Get
+
+    # Output relevant information
+    foreach ($device in $response.value) {
+        Write-Host "Device: $($device.deviceName)"
+        Write-Host "Compliance State: $($device.complianceState)"
+        Write-Host ""
+    }
+}

@@ -1,0 +1,42 @@
+'''
+UUID - TAG NAME - CAT UUID - CAT
+2e8c24e7-a4fc-414f-a54d-1b5259ad7310 - SEu - eed3a5be-4b63-4663-b43c-698d6adeb757 - Company  
+aecf0bce-78f0-4226-a7e6-584c12fdb1a2 - LNG - eed3a5be-4b63-4663-b43c-698d6adeb757 - Company 
+7714c3c0-0762-4098-9e23-e1ea3d683be5 - IEN
+'''
+
+import requests
+import time
+import logging
+logging.basicConfig(level=logging.DEBUG)
+
+
+
+headers = {
+    "Accept": "application/json",
+    "Content-Type": "application/json",
+    'x-apikeys': "accessKey=;secretKey="
+}
+
+def tagAssets():
+    url = "https://cloud.tenable.com/tags/assets/assignments"
+    
+    assets = ['']
+
+    for asset in assets:
+        payload = {
+            "assets": asset,
+            "tags": ["2e8c24e7-a4fc-414f-a54d-1b5259ad7310"],
+            "action": "add"
+        }
+
+        #print(payload)
+        #time.sleep(5)
+        response = requests.post(url, json=payload, headers=headers, verify=False)
+        print(response.text)
+        time.sleep(5)
+
+
+
+if __name__ == "__main__":
+    tagAssets()

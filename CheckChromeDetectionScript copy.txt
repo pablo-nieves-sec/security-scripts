@@ -1,0 +1,19 @@
+$WingetAppID = "Google.Chrome"
+$WingetAppFriendlyName = "Google Chrome"
+
+Set-Location -Path ("$env:ProgramW6432\WindowsApps\Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe")
+
+$localinstall = .\winget list -e --id $WingetAppID --accept-source-agreements --upgrade-available --disable-interactivity
+
+#write-output $localinstall[-1]
+
+if ($localinstall[-1].Trim() -eq "1 upgrades available.")
+{
+	write-output "There is an upgrade needed for $WingetAppFriendlyName"
+	exit 1
+}
+else
+{
+	write-output "Either $WingetAppFriendlyName is not installed or already on the latest version."
+	exit 0
+}

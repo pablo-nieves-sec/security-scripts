@@ -1,0 +1,53 @@
+import requests
+import time
+import logging
+#logging.basicConfig(level=logging.DEBUG)
+
+from requests.packages.urllib3.exceptions import InsecureRequestWarning
+requests.packages.urllib3.disable_warnings(InsecureRequestWarning)
+
+headers = {
+    "Accept": "application/json",
+    "Content-Type": "application/json",
+    'x-apikeys': "accessKey=;secretKey="
+}
+
+def checkCVE():
+    cves = ['CVE-2021-34527']
+
+    print("PluginID|PluginName|Severity|VulnState|VPR|Count|CVE")
+
+    for cve in cves:
+        #print(cve)
+
+        #url1_a = "https://cloud.tenable.com/workbenches/assets/vulnerabilities?date_range=30&filter.0.filter=plugin.attributes.cve.raw&filter.0.quality=eq&filter.0.value=%s&filter.search_type=and" % (cve)
+        #url_v = "https://cloud.tenable.com/workbenches/vulnerabilities?date_range=30&filter.0.filter=plugin.attributes.cve.raw&filter.0.quality=eq&filter.0.value=%s&filter.search_type=and" % (cve)    
+        #print(url_v)
+        url2_v = "https://cloud.tenable.com/workbenches/vulnerabilities?date_range=30&filter.0.filter=plugin.attributes.cve.raw&filter.0.quality=eq&filter.0.value=%s&filter.search_type=and" % (cve)
+        #
+        #print(url2_v)
+    
+        #response1 = requests.post(url1_a, json=payload, headers=headers, verify=False)
+        response2 = requests.get(url2_v, headers=headers, verify=False)
+        #print(response2.text)
+        #time.sleep(5)
+        if 'vulnerabilities' in response2.json():
+            vulnerabilities = response2.json()['vulnerabilities']
+            #print(vulnerabilities)
+            for i in range(len(vulnerabilities)):
+                pluginID = vulnerabilities[i]['plugin_id']
+                pluginName = vulnerabilities[i]['plugin_name']
+                Severity = vulnerabilities[i]['severity']
+                State = vulnerabilities[i]['vulnerability_state']
+                vpr = vulnerabilities[i]['vpr_score']
+                Count = vulnerabilities[i]['count']
+
+                print("{}|{}|{}|{}|{}|{}|{}".format(pluginID,pluginName,Severity,State,vpr,Count,cve))
+
+    
+
+
+
+
+if __name__ == "__main__":
+    checkCVE()

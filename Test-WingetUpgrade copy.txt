@@ -1,0 +1,38 @@
+#Set path location 
+#Set-Location -Path ("$env:ProgramW6432\WindowsApps\Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe")
+$path = Get-ChildItem "C:\Program Files\WindowsApps" -Directory -Force |
+    Where-Object { $_.Name -like "Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe" } |
+    Sort-Object Name -Descending |
+    Select-Object -First 1 -ExpandProperty FullName
+
+Set-Location $path
+
+# Run "winget upgrade" and capture output
+$wingetOutput = .\winget upgrade 2>&1
+ 
+# Find the line where explicit targeting is required
+$explicitStart = $wingetOutput | Select-String "require explicit targeting for upgrade" | ForEach-Object { $_.LineNumber }
+ 
+# upgrade all application in the background
+.\winget.exe upgrade --all --silent --accept-package-agreements --accept-source-agreements
+ 
+if ($explicitStart) {
+    # The targeted list starts 1 line below the match, typically has a header, then package rows, then a blank or summary
+    $targetRows = $wingetOutput[($explicitStart)..($wingetOutput.Count - 1)]
+    # skip the header and separator lines, then select rows until a blank line or summary is reached
+    $appList = @()
+    foreach ($line in $targetRows[2..($targetRows.Count - 1)]) {
+        if ($line.Trim() -eq "" -or $line -match "package") { break }
+        # Each row is form: Name Id Version Available Source
+        # Extract the Id (second column)
+        $columns = $line -split '\s{1,}'
+        if ($columns.Count -ge 2) {
+            $appList += $columns[1]
+        }
+    }
+ 
+    Write-Output "Packages that require explicit targeting:"
+    $appList | ForEach-Object { .\winget.exe upgrade $_ --silent --accept-package-agreements --accept-source-agreements  }
+} else {
+    Write-Output "No packages require explicit targeting."
+}

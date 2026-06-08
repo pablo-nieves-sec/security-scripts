@@ -1,0 +1,39 @@
+# Import / Initialize Variables
+
+$GroupID = '0c8ce30d-74b4-4fba-a2f3-7e3a2a9e5159'
+
+$Devicelist = import-csv "/Users/pabloagrio/Desktop/spikespiegel/powershell/update_intune_group.csv"
+
+# Used to store device ids
+
+$ObjectIDArray = @()
+ 
+# Iterates through Device list and adds the ID into the ObjectIDArray
+
+foreach($device in $DeviceList){
+
+    write-host $device.DeviceName
+
+    $searchDevice = $device.DeviceName
+
+    $ObjectID = get-mgbetadevice -Search "displayName:$searchDevice" -ConsistencyLevel eventual -top 1 | select -ExpandProperty Id 
+
+    write-host $ObjectID
+
+    # Add the Object into an array
+
+    $ObjectIDArray += $ObjectID
+
+}
+ 
+ 
+#add groupmember to group
+
+foreach ($ObjectID in $ObjectIDArray){
+
+    New-MgBetaGroupMember -GroupId $GroupID -DirectoryObjectId $ObjectID
+
+    Start-Sleep -Seconds 1
+ 
+}
+ 

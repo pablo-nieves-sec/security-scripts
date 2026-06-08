@@ -1,0 +1,157 @@
+from gettext import Catalog
+from sqlite3 import Date
+import requests
+from datetime import date, datetime, timedelta
+import pandas as pd
+import csv
+import re
+import time
+from bs4 import BeautifulSoup
+
+
+def get_CISA():
+    datetime_str = datetime.now().strftime("%Y-%m-%d_%H%M")
+    outfile = 'cisa_known_exploits_' + datetime_str + '.csv'
+    with open(outfile, 'w', newline='', encoding='utf-8') as csvfile:
+        writer = csv.writer(csvfile, delimiter=',', quotechar='"', quoting=csv.QUOTE_ALL)
+        writer.writerow(["cveID", "vendorProject", "product", "vulnerabilityName", "dateAdded","shortDescription","requiredAction","dueDate"])
+        url = 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json'
+        r = requests.get(url,verify=False)
+        vulns = r.json()['vulnerabilities']
+        for i in range(len(vulns)):
+            cveID=vulns[i]['cveID']
+            vendorProject=vulns[i]['vendorProject']
+            product=vulns[i]['product']
+            vulnerabilityName=vulns[i]['vulnerabilityName']
+            dateAdded=vulns[i]['dateAdded']
+            shortDescription=vulns[i]['shortDescription']
+            requiredAction=vulns[i]['requiredAction']
+            dueDate=vulns[i]['dueDate']
+            #print("{},{},{},{},{},{},{},{}".format(cveID,vendorProject,product,vulnerabilityName,dateAdded,shortDescription,requiredAction,dueDate))
+            line = cveID,vendorProject,product,vulnerabilityName,dateAdded,shortDescription,requiredAction,dueDate
+            writer.writerow(line)
+
+
+
+
+def getPlugins():
+    datetime_str = datetime.now().strftime("%Y-%m-%d_%H%M")
+    outfile = 'cisa_known_exploits_with_plugins_' + datetime_str + '.csv'
+    with open(outfile, 'w', newline='', encoding='utf-8') as csvfile:
+        writer = csv.writer(csvfile, delimiter=',', quotechar='"', quoting=csv.QUOTE_ALL)
+        writer.writerow(["CVE", "SNVR PLUGIN", "PLUGIN", "NAME", "PROD", "FAM", "PUB", "MOD", "SEV"])
+        
+        read_csv = pd.read_csv("cisa_known_exploits_2022-04-01_1030.csv")
+        df0 = read_csv.iloc[:, 0]
+        #df = df0[0].to_string(index=False)
+        #print(type(df0))
+        cve_list = df0.to_list()
+        #print(cve_list)
+        #cve_list.remove('CVE Number')
+        #cve_list.remove('cveID')
+        #print(type(df))
+        #print(df)
+        tenable_url_pre = "https://www.tenable.com/plugins/search?q=cves%3A%28%22"
+        tenable_url_post = "%22%29&sort=&page=1"
+        
+
+        for cve in cve_list:
+            print(cve)
+            tenable_url = tenable_url_pre + cve + tenable_url_post
+            #print(tenable_url)
+            #time.sleep(5)
+            data = requests.get(tenable_url, verify=False).text
+            #print(data)
+            #time.sleep(5)
+            soup = BeautifulSoup(data, 'html5lib')
+            table = soup.find('table')
+
+            if (table == None):
+                print(" No Plugins Found")    
+                # Go to next cve_row
+                continue
+            else:
+                for row in table.tbody.find_all('tr'):  
+                    # Find all data for each column
+                    columns = row.find_all('td')
+                    if(columns != []):
+                        tpid = columns[0].text.strip()
+                        name = columns[1].text.strip()
+                        product = columns[2].text.strip()
+                        family = columns[3].text.strip()
+                        published = columns[4].text.strip()
+                        updated = columns[5].text.strip()
+                        severity = columns[6].text.strip()
+
+                        newline=[cve,"TEN-"+ tpid, tpid , name , product , family , published , updated , severity]
+                        #print(newline)
+                        writer.writerow(newline)
+
+
+
+
+
+
+
+
+
+if __name__ == "__main__" :
+    #pull catalog version
+    #test_str = '2022.03.31.3'
+    url = 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json'
+    r = requests.get(url,verify=False)
+    catalogVersion = r.json()['catalogVersion']
+    print("CatalogVerions: {}".format(catalogVersion))
+    
+    # Catalog version syntax is yyyy.mm.dd or yyyy.mm.dd + .version_num [1-9]
+    # get today's date and convert string to match calatog syntax
+    today = datetime.now() 
+    today_str = today.strftime('%Y.%m.%d')
+    print("Today's Date: {}".format(today_str))
+
+
+    # if catalog version equals current date then there has been a change. 
+    # however, need to consider if there was a version update to the old catalog version 
+    # getting current date minus 1
+    yesterday = datetime.now() - timedelta(days=1)
+    yesterday_str = yesterday.strftime('%Y.%m.%d')
+    print("Yesterday's date: {}".format(yesterday_str))
+    
+    
+    
+    if catalogVersion == today:
+        #if both are equal then there was a change.
+        #pull catalog and save to file
+        print("new version today")
+        #get_CISA()
+        getPlugins()
+    else:
+        for i in range(10):
+            temp = yesterday_str + "." + str(i)
+            print(temp)
+            if catalogVersion == temp:
+                #if old version has received an update then pull catalog
+                print("version update")
+                #get_CISA()
+                getPlugins()
+                break
+            else:
+                continue
+
+
+#ignore for now
+    '''get_CISA()
+    with open('cisa_known_exploits_2022-03-29_1118.csv','r') as file1, open('cisa_known_exploits_2022-03-29_1119.csv','r') as file2:
+        csv1 = file1.readlines()
+        csv2 = file2.readlines()
+
+        with open('diff_csv.csv','w') as outfile:
+            for row in csv2:
+                if row not in csv1:
+                    outfile.write(row)'''
+
+
+
+
+
+

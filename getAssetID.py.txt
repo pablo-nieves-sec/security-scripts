@@ -1,0 +1,42 @@
+import requests
+import json
+import datetime
+import csv
+
+from requests.packages.urllib3.exceptions import InsecureRequestWarning
+requests.packages.urllib3.disable_warnings(InsecureRequestWarning)
+
+apikey = "accessKey=;secretKey="
+
+h_list =['DCWCORPP400']
+
+def getAssetID():
+    header = {'x-apikeys': apikey}
+    
+    print("UUID\t|\tFQDN\t|\tIP\t|\tOS")
+    for h in h_list:
+        
+        url = 'https://cloud.tenable.com/workbenches/assets?date_range=30&filter.0.filter=host.target&filter.0.quality=match&filter.0.value=%s&filter.search_type=and' % (h)
+        response = requests.get(url,  headers=header, verify=False)
+        
+        if response.status_code == 200:
+            assets = response.json()['assets']
+            for asset in assets:
+                uuid =  asset['id']
+                fqdn = asset['fqdn']
+                ipv4 = asset['ipv4']
+                os =  asset['operating_system']
+                line = [uuid,fqdn,ipv4,os]
+                print(line)
+                writer.writerow(line)
+
+
+
+if __name__ == "__main__":
+    datetime_str = datetime.datetime.now().strftime("%Y-%m-%d_%H%M")
+    outfile = 'getAssetID_TenableIO_' + datetime_str + '.csv'
+    with open(outfile, 'w', newline='', encoding='utf-8') as csvfile:
+        writer = csv.writer(csvfile, delimiter='|', quotechar='"', quoting=csv.QUOTE_ALL)
+        writer.writerow(["UUID", "FQDN", "IP", "OS"])
+        getAssetID()
+        #print(response)

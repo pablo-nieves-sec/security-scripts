@@ -1,0 +1,77 @@
+from gettext import Catalog
+from sqlite3 import Date
+import requests
+from datetime import date, datetime, timedelta
+import pandas as pd
+import csv
+import re
+import time
+from bs4 import BeautifulSoup
+
+
+def getPlugins():
+    datetime_str = datetime.now().strftime("%Y-%m-%d_%H%M")
+    outfile = 'cisa_known_exploits_with_plugins_' + datetime_str + '.csv'
+    with open(outfile, 'w', newline='', encoding='utf-8') as csvfile:
+        writer = csv.writer(csvfile, delimiter=',', quotechar='"', quoting=csv.QUOTE_ALL)
+        writer.writerow(["CVE", "SNVR PLUGIN", "PLUGIN", "NAME", "PROD", "FAM", "PUB", "MOD", "SEV"])
+        
+        read_csv = pd.read_csv("cisa_known_exploit_list.csv")
+        df0 = read_csv.iloc[:, 0]
+        #df = df0[0].to_string(index=False)
+        #print(type(df0))
+        cve_list = df0.to_list()
+        #print(cve_list)
+        #cve_list.remove('CVE Number')
+        #cve_list.remove('cveID')
+        #print(type(df))
+        #print(df)
+        tenable_url_pre = "https://www.tenable.com/plugins/search?q=cves%3A%28%22"
+        tenable_url_post = "%22%29&sort=&page=1"
+        
+
+        for cve in cve_list:
+            print(cve)
+            tenable_url = tenable_url_pre + cve + tenable_url_post
+            #print(tenable_url)
+            #time.sleep(5)
+            data = requests.get(tenable_url, verify=False).text
+            #print(data)
+            #time.sleep(5)
+            soup = BeautifulSoup(data, 'html5lib')
+            table = soup.find('table')
+
+            if (table == None):
+                print(" No Plugins Found")    
+                # Go to next cve_row
+                continue
+            else:
+                for row in table.tbody.find_all('tr'):  
+                    # Find all data for each column
+                    columns = row.find_all('td')
+                    if(columns != []):
+                        tpid = columns[0].text.strip()
+                        name = columns[1].text.strip()
+                        product = columns[2].text.strip()
+                        family = columns[3].text.strip()
+                        published = columns[4].text.strip()
+                        updated = columns[5].text.strip()
+                        severity = columns[6].text.strip()
+
+                        newline=[cve,"TEN-"+ tpid, tpid , name , product , family , published , updated , severity]
+                        #print(newline)
+                        writer.writerow(newline)
+
+
+
+
+
+
+
+
+
+if __name__ == "__main__" :
+    getPlugins()
+    
+
+
